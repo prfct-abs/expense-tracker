@@ -1,52 +1,101 @@
 """
-Main FastAPI application for the Expense Tracker.
+Main FastAPI application for the Mini Expense Tracker.
 """
 
-from fastapi import FastAPI, Request
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from fastapi.responses import HTMLResponse
-import os
-from pathlib import Path
 
-# Get the project root directory
-BASE_DIR = Path(__file__).resolve().parent.parent.parent
+from .config.settings import get_settings
+from .database import init_database
+from .routers import categories, expenses
 
+# Get settings
+settings = get_settings()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Application lifespan events."""
+    # Startup
+    print("🚀 Starting Mini Expense Tracker...")
+    init_database()
+    print("✅ Database initialized")
+    yield
+    # Shutdown
+    print("👋 Shutting down Mini Expense Tracker")
+
+
+# Create FastAPI application
 app = FastAPI(
-    title="Expense Tracker",
-    description="A modern Python expense tracking application with analytics and visualization",
-    version="0.1.0"
+    title=settings.app_name,
+    version=settings.app_version,
+    description="A modern Python expense tracker with analytics and visualization",
+    docs_url="/api/docs",
+    redoc_url="/api/redoc",
+    openapi_url="/api/openapi.json",
+    lifespan=lifespan,
+)
+
+# Add CORS middleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 # Mount static files
-static_path = BASE_DIR / "static"
-if static_path.exists():
-    app.mount("/static", StaticFiles(directory=str(static_path)), name="static")
+app.mount("/static", StaticFiles(directory="static"), name="static")
 
-# Setup templates
-templates_path = BASE_DIR / "templates"
-if templates_path.exists():
-    templates = Jinja2Templates(directory=str(templates_path))
+# Setup Jinja2 templates
+templates = Jinja2Templates(directory="templates")
 
-@app.get("/", response_class=HTMLResponse)
-async def root(request: Request):
-    """Root endpoint - serves the main page."""
-    if templates_path.exists():
-        return templates.TemplateResponse("index.html", {"request": request})
-    return {"message": "Welcome to Expense Tracker API", "docs": "/docs"}
+# Include routers
+app.include_router(expenses.router, prefix="/api/expenses", tags=["expenses"])
+app.include_router(categories.router, prefix="/api/categories", tags=["categories"])
+
+
+@app.get("/", response_class=RedirectResponse)
+async def root():
+    """Redirect root to health check for now."""
+    return RedirectResponse(url="/health")
+
 
 @app.get("/health")
 async def health_check():
-    """Health check endpoint for deployment monitoring."""
-    return {"status": "healthy", "service": "expense-tracker"}
+    """Health check endpoint."""
+    return {"status": "healthy", "version": settings.app_version}
 
-# Include your routers here as you build them
-# from .routers import expenses, categories, analytics
-# app.include_router(expenses.router, prefix="/api/v1/expenses", tags=["expenses"])
-# app.include_router(categories.router, prefix="/api/v1/categories", tags=["categories"])
-# app.include_router(analytics.router, prefix="/api/v1/analytics", tags=["analytics"])
+
+@app.get("/api")
+async def api_info():
+    """API information endpoint."""
+    return {
+        "name": settings.app_name,
+        "version": settings.app_version,
+        "docs_url": "/api/docs",
+        "redoc_url": "/api/redoc"
+    }
+
+
+def main():
+    """Entry point for running the application."""
+    import uvicorn
+    
+    uvicorn.run(
+        "expense_tracker.main:app",
+        host="0.0.0.0",
+        port=8000,
+        reload=settings.debug,
+        log_level=settings.log_level.lower(),
+    )
+
 
 if __name__ == "__main__":
-    import uvicorn
-    port = int(os.environ.get("PORT", 8000))
-    uvicorn.run("src.expense_tracker.main:app", host="0.0.0.0", port=port, reload=False)
+    main()
