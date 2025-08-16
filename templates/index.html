@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Expense Tracker</title>
+    <link rel="stylesheet" href="{{ url_for('static', path='/css/style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>💰 Expense Tracker</h1>
+            <p>Your personal finance management tool</p>
+        </header>
+        
+        <main>
+            <div class="welcome-card">
+                <h2>Welcome to your Expense Tracker!</h2>
+                <p>Track your expenses, visualize your spending patterns, and take control of your finances.</p>
+                
+                <div class="quick-actions">
+                    <button class="btn btn-primary">Add Expense</button>
+                    <button class="btn btn-secondary">View Analytics</button>
+                </div>
+            </div>
+            
+            <div class="api-info">
+                <h3>API Documentation</h3>
+                <p>Visit <a href="/docs">/docs</a> for the interactive API documentation.</p>
+            </div>
+        </main>
+    </div>
+    
+    <script src="{{ url_for('static', path='/js/main.js') }}"></script>
+</body>
+</html>
